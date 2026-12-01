@@ -1637,7 +1637,7 @@ const TIRES=[['stock','Response Pro S1 (stock, 9074-WHT)'],['sledge-belt','Sledg
 const SURF=['Asphalt','Concrete','Packed dirt','Loose dirt','Grass','Gravel','Mixed'];
 const FIELDS=[['t','Time'],['spd','Speed'],['tmp','Motor / ESC temp'],['v','Battery voltage'],['rpm','RPM'],['amp','Current (A)'],['dist','Distance']];
 const PATS={t:/^(t|time|sec|secs|seconds|elapsed|timestamp|clock|date ?time)\b|time|elapsed/i,spd:/speed|mph|km\/?h|kph|velocity|gps ?spd/i,tmp:/temp|°|deg ?f|deg ?c/i,
-  v:/volt|batt|pack ?v|^v$|\(v\)|vbat|cell/i,rpm:/rpm|erpm/i,amp:/amp|current|\(a\)|^a$/i,dist:/dist|odo|mile|feet|meter|metre/i};
+  v:/volt|batt|pack ?v|^v$|\(v\)|vbat|cell/i,rpm:/rpm|erpm/i,amp:/\bamps?\b|ampere|current|\(a\)|^a$/i,dist:/dist|odo|\bmiles?\b|\bfeet\b|\b(meters|metres)\b/i};
 let runs=[];try{runs=JSON.parse(localStorage.getItem(RK)||'[]');}catch(e){runs=[];}
 let cur=null,cmp=null,pend=null,hoverT=null,ctl=null;
 const W={pin:14,sp:50,cells:4};
@@ -1650,7 +1650,7 @@ function parseCSV(txt){const first=txt.split(/\r?\n/).find(l=>l.trim())||'';cons
   const rows=[];let row=[],f='',q=false;
   for(let i=0;i<txt.length;i++){const c=txt[i];
     if(q){if(c==='"'){if(txt[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
-    else if(c==='"')q=true;else if(c===d){row.push(f);f='';}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f='';}else f+=c;}
+    else if(c==='"')q=true;else if(c==='('){const e=txt.indexOf(')',i);if(e>i&&!txt.slice(i,e).includes('\n')){f+=txt.slice(i,e+1);i=e;}else f+=c;}else if(c===d){row.push(f);f='';}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f='';}else f+=c;}
   if(f||row.length){row.push(f);rows.push(row);}return rows.filter(r=>r.some(x=>String(x).trim()!==''));}
 function loadXLSX(){if(window.XLSX)return Promise.resolve(window.XLSX);return new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
   s.onload=()=>ok(window.XLSX);s.onerror=()=>no(new Error('Could not load the Excel reader. Save the sheet as CSV and try again.'));document.head.appendChild(s);});}
@@ -1663,10 +1663,12 @@ function tableFrom(rows){/* header row = first row with mostly text followed by 
   let h=0;for(let i=0;i<Math.min(rows.length-1,15);i++){const r=rows[i],n=rows[i+1];const txt=r.filter(x=>x!=null&&String(x).trim()&&isNaN(num(x))).length;const nn=n.filter(x=>isFinite(num(x))).length;if(txt>=2&&nn>=2){h=i;break;}}
   const head=rows[h].map((x,i)=>String(x==null||x===''?'Column '+(i+1):x).trim());const body=rows.slice(h+1).filter(r=>r.some(x=>isFinite(num(x))));return {head,body};}
 function guessMap(head,body){const used=new Set(),m={};
-  ['rpm','amp','spd','tmp','v','dist','t'].forEach(k=>{const i=head.findIndex((h,j)=>!used.has(j)&&PATS[k].test(h)&&body.slice(0,50).some(r=>isFinite(num(r[j]))));if(i>=0){m[k]=i;used.add(i);}else m[k]=-1;});
+  const pref=(re,un)=>{const i=head.findIndex(h=>re.test(h)&&un.test(h));if(i>=0){m[re===PATS.spd?'spd':'tmp']=i;used.add(i);}};
+  pref(PATS.spd,/mph/i);pref(PATS.tmp,/fahrenheit|°f|\(f\)|deg ?f/i);
+  ['rpm','amp','spd','tmp','v','dist','t'].forEach(k=>{if(m[k]!==undefined)return;const i=head.findIndex((h,j)=>!used.has(j)&&PATS[k].test(h)&&body.slice(0,50).some(r=>isFinite(num(r[j]))));if(i>=0){m[k]=i;used.add(i);}else m[k]=-1;});
   const hs=i=>i>=0?head[i]:'';
-  m.spdU=/km|kph/i.test(hs(m.spd))?'kmh':/m\/s/i.test(hs(m.spd))?'ms':'mph';
-  m.tmpU=/(°|deg|\()\s*c\b|celsius/i.test(hs(m.tmp))?'C':'F';
+  m.spdU=/mph/i.test(hs(m.spd))?'mph':/km|kph/i.test(hs(m.spd))?'kmh':/m\/s/i.test(hs(m.spd))?'ms':'mph';
+  m.tmpU=/(°|deg|\()\s*c\b|cel[sc]ius/i.test(hs(m.tmp))?'C':'F';
   m.tU=/\bms\b|millis/i.test(hs(m.t))?'ms':'s';m.hz=10;return m;}
 function build(head,body,m,name){const col=k=>m[k]>=0?body.map(r=>num(r[m[k]])):null;
   let t=col('t');const N=body.length;
@@ -1676,8 +1678,16 @@ function build(head,body,m,name){const col=k=>m[k]>=0?body.map(r=>num(r[m[k]])):
   else t=Array.from({length:N},(_,i)=>i/(m.hz||10));
   let spd=col('spd');if(spd){if(m.spdU==='kmh')spd=spd.map(x=>x*0.621371);if(m.spdU==='ms')spd=spd.map(x=>x*2.23694);}
   let tmp=col('tmp');if(tmp&&m.tmpU==='C')tmp=tmp.map(x=>x*9/5+32);
-  const run={id:'r'+Date.now().toString(36),name:name.replace(/\.[^.]+$/,'').slice(0,40)||'Run',date:new Date().toISOString(),src:'file',
-    t,spd,tmp,v:col('v'),rpm:col('rpm'),amp:col('amp'),dist:col('dist'),setup:defSetup()};
+  /* dropouts: a sensor that reads exactly 0 V or 0 °F has disconnected, not measured */
+  let v=col('v');if(v)v=v.map(x=>x>0.5?x:NaN);if(tmp)tmp=tmp.map(x=>x>1?x:NaN);
+  /* glitches: speed a Jato can't reach, or a jump faster than any launch (over 60 mph per second); repeats of a glitch value count too */
+  let glitch=0;if(spd){let bad=null;for(let i=0;i<spd.length;i++){const x=spd[i],p=i?spd[i-1]:x,dt=i?Math.max(0.05,t[i]-t[i-1]):1;
+    if(x===bad||x>110||(i&&isFinite(p)&&x-p>60*dt&&x>20)){bad=x;spd[i]=NaN;if(v)v[i]=NaN;if(tmp)tmp[i]=NaN;glitch++;}else bad=null;}}
+  /* logger stopped: trim the tail where every channel is 0 or missing */
+  let end=N;const dead=i=>[spd,tmp,v].every(a=>!a||!isFinite(a[i])||a[i]===0);while(end>1&&dead(end-1))end--;
+  const cut=a=>a?a.slice(0,end):a;
+  const run={glitch,trimmed:N-end,id:'r'+Date.now().toString(36),name:name.replace(/\.[^.]+$/,'').slice(0,40)||'Run',date:new Date().toISOString(),src:'file',
+    t:cut(t),spd:cut(spd),tmp:cut(tmp),v:cut(v),rpm:cut(col('rpm')),amp:cut(col('amp')),dist:cut(col('dist')),setup:defSetup()};
   return clean(run);}
 function clean(run){const K=['t','spd','tmp','v','rpm','amp','dist'];const keep=run.t.map((x,i)=>isFinite(x));
   K.forEach(k=>{if(run[k])run[k]=run[k].filter((_,i)=>keep[i]);});
@@ -1704,12 +1714,12 @@ function sampleRun(){const hz=10,T=400,t=[],spd=[],tmp=[],v=[],rpm=[];let s=0,te
 /* ---------- stats ---------- */
 function stats(r){const t=r.t,N=t.length,o={dur:t[N-1]-t[0]};
   if(r.spd){let top=0,ti=0;r.spd.forEach((x,i)=>{if(x>top){top=x;ti=i;}});o.top=top;o.topT=t[ti];
-    let mv=0,mt=0,dist=0;for(let i=1;i<N;i++){const dt=Math.min(5,t[i]-t[i-1]);if(r.spd[i]>3){mv+=r.spd[i]*dt;mt+=dt;}dist+=(r.spd[i]+r.spd[i-1])/2*dt/3600;}
+    let mv=0,mt=0,dist=0;for(let i=1;i<N;i++){const dt=Math.min(5,t[i]-t[i-1]);if(r.spd[i]>3){mv+=r.spd[i]*dt;mt+=dt;}if(isFinite(r.spd[i])&&isFinite(r.spd[i-1]))dist+=(r.spd[i]+r.spd[i-1])/2*dt/3600;}
     o.avg=mt?mv/mt:0;o.moving=mt;o.dist=dist;
     /* best 0-30: each upward crossing of 30 mph, walked back along the continuous rise to where it started; counts only if that start was near a standstill */
     let best=null;for(let i=1;i<N;i++){if(r.spd[i-1]<30&&r.spd[i]>=30){let j=i;while(j>0&&r.spd[j-1]<=r.spd[j]+0.5&&t[i]-t[j-1]<15)j--;if(r.spd[j]<3){const d=t[i]-t[j];if(d>0.3&&(best==null||d<best))best=d;}}}o.z30=best;
-    let passes=0,up=false;r.spd.forEach(x=>{if(!up&&x>=top*0.85){passes++;up=true;}else if(up&&x<top*0.6)up=false;});o.passes=passes;
-    const Z=[0,0,0,0];for(let i=1;i<N;i++){const dt=Math.min(5,t[i]-t[i-1]),x=r.spd[i];Z[x<10?0:x<30?1:x<50?2:3]+=dt;}o.zones=Z;}
+    let passes=0,up=false;r.spd.forEach(x=>{if(!up&&x>=top*0.85){passes++;up=true;}else if(up&&x<top*0.6)up=false;});o.passes=top>=25?passes:0;
+    const Z=[0,0,0,0];for(let i=1;i<N;i++){const dt=Math.min(5,t[i]-t[i-1]),x=r.spd[i];if(isFinite(x))Z[x<10?0:x<30?1:x<50?2:3]+=dt;}o.zones=Z;}
   if(r.dist&&r.dist.some(isFinite)){const d=r.dist.filter(isFinite);o.distRaw=d[d.length-1]-d[0];}
   if(r.tmp){const T=r.tmp.filter(isFinite);o.tMax=Math.max(...T);o.tStart=T[0];o.tEnd=T[T.length-1];}
   if(r.v){const V=r.v.filter(isFinite);const head=V.slice(0,Math.max(3,Math.round(V.length*.03))).sort((a,b)=>a-b);o.vStart=head[Math.floor(head.length/2)];o.vMin=Math.min(...V);o.vEnd=V[V.length-1];o.sag=o.vStart-o.vMin;
@@ -1717,7 +1727,7 @@ function stats(r){const t=r.t,N=t.length,o={dur:t[N-1]-t[0]};
   if(r.rpm){o.rpmMax=Math.max(...r.rpm.filter(isFinite));}
   if(r.amp){o.ampMax=Math.max(...r.amp.filter(isFinite));}
   return o;}
-function badges(o){const b=[];
+function badges(o){const b=[];if(o.moving!=null&&o.moving<20)return [['warn','Short log','Only '+Math.round(o.moving)+' s of driving']];
   if(o.top>=60)b.push(['ok','60+ club','Topped '+r1(o.top)+' mph']);else if(o.top>=50)b.push(['blue','Fifty up','Broke 50 mph']);
   if(o.z30!=null&&o.z30<2)b.push(['ok','Launch pad','0–30 in '+r1(o.z30,2)+' s']);
   if(o.passes>=5)b.push(['blue','Pass master',o.passes+' full-speed passes']);
@@ -1741,7 +1751,7 @@ function chart(el,{key,label,unit,color,dec=0,ref}){const w=Math.max(260,el.clie
   ticks.forEach(v=>{g+=`<line x1="${P.l}" x2="${w-P.r}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${P.l-6}" y="${Y(v)+4}" text-anchor="end" class="ax">${+v.toFixed(dec?1:0)}</text>`;});
   nice(0,tMax,w<520?4:6).forEach(v=>{if(v<=tMax)g+=`<text x="${X(v)}" y="${h-6}" text-anchor="middle" class="ax">${fmtT(v)}</text>`;});
   if(ref!=null)g+=`<line x1="${P.l}" x2="${w-P.r}" y1="${Y(ref)}" y2="${Y(ref)}" class="ref"/><text x="${w-P.r}" y="${Y(ref)-5}" text-anchor="end" class="ax">${esc(String(ref))+unit} limit</text>`;
-  sets.slice().reverse().forEach(([r,c])=>{let d='';r[key].forEach((y,i)=>{if(isFinite(y))d+=(d?'L':'M')+X(r.t[i]).toFixed(1)+' '+Y(y).toFixed(1);});g+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;});
+  sets.slice().reverse().forEach(([r,c])=>{let d='';let gap=true;r[key].forEach((y,i)=>{if(!isFinite(y)){gap=true;return;}d+=(gap?'M':'L')+(gap=false,'')+X(r.t[i]).toFixed(1)+' '+Y(y).toFixed(1);});g+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;});
   if(key==='spd'){const o=stats(cur);const x=X(o.topT),y=Y(o.top);g+=`<circle cx="${x}" cy="${y}" r="5" fill="${C1}" stroke="var(--panel2)" stroke-width="2"/><text x="${Math.min(w-P.r-4,Math.max(P.l+4,x))}" y="${Math.max(12,y-9)}" text-anchor="${x>w-90?'end':x<P.l+60?'start':'middle'}" class="pk">${r1(o.top)} mph</text>`;}
   el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)} over the run">${g}<g class="hov"></g></svg><div class="rtip" hidden></div>`;
   el._m={X,Y,tMax,P,w,h,key,unit,dec,sets};}
@@ -1767,7 +1777,7 @@ function render(){const el=$('#rlBody');if(!el)return;
   el.innerHTML=`
   <div class="card pad rlhead2"><div class="h2row" style="margin:0"><h2>${esc(cur.name)} ${cur.src==='sample'?'<span class="tag vi">Sample data</span>':''}</h2>
     <button type="button" class="btn sm" id="rlRename">Rename</button><button type="button" class="btn sm" id="rlDel">Delete</button></div>
-    <p class="fine">${new Date(cur.date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})} · ${cur.t.length} points${cur.src==='sample'?' · made-up run so you can see how it works':''}</p></div>
+    <p class="fine">${new Date(cur.date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})} · ${cur.t.length} points${cur.glitch?' · ignored '+cur.glitch+' sensor glitch'+(cur.glitch>1?'es':'')+' (impossible speed jumps)':''}${cur.trimmed?' · trimmed '+cur.trimmed+' empty rows at the end':''}${cur.src==='sample'?' · made-up run so you can see how it works':''}</p></div>
   <div class="rtiles">${tile('Top speed',r1(o.top),'mph',o.top!=null?'at '+fmtT(o.topT):'no speed column')}${tile('Avg moving',r1(o.avg),'mph','while above 3 mph')}${tile('Run time',fmtT(o.dur),'',o.moving!=null?fmtT(o.moving)+' moving':'')}
     ${tile('Distance',o.distRaw!=null?r1(o.distRaw,2):r1(o.dist,2),o.distRaw!=null?'':'mi',o.distRaw!=null?'from your distance column':'worked out from speed')}${tile('Max temp',o.tMax!=null?Math.round(o.tMax):'–','°F',o.tMax!=null?(o.tMax>=160?'too hot: let it cool':o.tMax>=150?'getting warm':'healthy'):'no temp column',o.tMax>=160?'bad':o.tMax>=150?'warn':'')}
     ${tile('Voltage sag',r1(o.sag,2),'V',o.cellMin!=null?'low point '+r1(o.cellMin,2)+' V/cell':'no voltage column',o.cellMin<3.3?'warn':'')}${tile('Best 0–30',o.z30!=null?r1(o.z30,2):'–','s',o.z30!=null?'from a standstill':'no clean launch found')}</div>
@@ -1817,6 +1827,8 @@ function dataTable(){const K=[['t','Time'],['spd','Speed (mph)'],['tmp','Temp (�
 /* expected vs actual + what-if: re-rendered on every setup change */
 function live(){const o=stats(cur),su=cur.setup,g={pin:+su.pin,sp:+su.sp,cells:+su.cells};const model=mph(g);const ex=$('#rlExp'),wh=$('#rlWhat');if(!ex)return;
   if(o.top==null){ex.innerHTML='<div class="h2row"><h2>Expected vs actual</h2></div><p class="fine">Add a speed column to compare against the estimate.</p>';wh.innerHTML='';return;}
+  if(o.moving!=null&&o.moving<20){ex.innerHTML=`<div class="h2row"><h2>Expected vs actual</h2><small>${g.pin}T/${g.sp}T on ${g.cells}S</small></div><p class="fine">This log only has about ${Math.max(1,Math.round(o.moving))} s of driving, so comparing it to the ${r1(model)} mph estimate wouldn't be fair. Log a few full-throttle passes and this will show how close you get.</p>`;
+    wh.innerHTML=`<div class="h2row"><h2>What if…</h2><small>needs a longer run</small></div><p class="fine">Predictions use your real top speed, so they need a run with some full-throttle passes. Until then, the Tune screen gives estimates for any gearing.</p>`;return;}
   const k=o.top/model,pct=Math.round(k*100);
   ex.innerHTML=`<div class="h2row"><h2>Expected vs actual</h2><small>${g.pin}T/${g.sp}T on ${g.cells}S</small></div>
     <div class="rvs"><div><small>Estimate</small><b>${r1(model)}</b><span>mph</span></div><div><small>You hit</small><b style="color:var(--blue2)">${r1(o.top)}</b><span>mph</span></div><div><small>Efficiency</small><b>${pct}%</b><span>of estimate</span></div></div>
@@ -1840,7 +1852,7 @@ function brief(){const o=stats(cur),su=cur.setup;const N=cur.t.length,st=Math.ma
     estimate_mph:+mph(g).toFixed(1),stats:{top_mph:o.top&&+o.top.toFixed(1),avg_moving_mph:o.avg&&+o.avg.toFixed(1),duration_s:Math.round(o.dur),distance_mi:o.dist&&+o.dist.toFixed(2),best_0_30_s:o.z30&&+o.z30.toFixed(2),full_speed_passes:o.passes,
     max_temp_f:o.tMax&&Math.round(o.tMax),start_temp_f:o.tStart&&Math.round(o.tStart),v_start:o.vStart,v_min:o.vMin,v_end:o.vEnd,cell_min:o.cellMin&&+o.cellMin.toFixed(2),cell_end:o.cellEnd&&+o.cellEnd.toFixed(2),max_rpm:o.rpmMax,max_amps:o.ampMax,
     time_in_zones_s:o.zones&&{'<10':Math.round(o.zones[0]),'10-30':Math.round(o.zones[1]),'30-50':Math.round(o.zones[2]),'50+':Math.round(o.zones[3])}},series_t_speed_temp_volt:series,
-    sample_data:cur.src==='sample'});}
+    sample_data:cur.src==='sample',data_notes:{ignored_speed_glitches:cur.glitch||0,trimmed_empty_rows_at_end:cur.trimmed||0,source_file:cur.name}});}
 function prompt(){return `You're the owner's RC race engineer. They just ran their Traxxas Jato 4X4 VXL 4S and uploaded the log. Read the run below and talk to them like a friend texting back after looking at their data.
 
 Format:
@@ -1854,6 +1866,10 @@ TRUCK FILE: ${truckFile()}
 
 RUN: ${brief()}`;}
 function offlineFb(){const o=stats(cur),su=cur.setup,g={pin:+su.pin,sp:+su.sp,cells:+su.cells},m=mph(g),L=[],N=[];
+  if(o.moving!=null&&o.moving<20){L.push(`This log only caught about ${Math.max(1,Math.round(o.moving))} s of driving${o.top?`, topping out at ${r1(o.top)} mph`:''}, so it's too short to judge speed or gearing.`);
+    if(o.tMax!=null)L.push(`- Motor sat around ${Math.round(o.tMax)}°F, which is fine.`);if(o.cellMin!=null)L.push(`- Pack held ${r1(o.cellMin,2)} V per cell or better, so it barely worked.`);
+    if(cur.glitch)L.push(`- ${cur.glitch} speed readings were impossible (a jump to ${'over 100'} mph) and were ignored. That's usually the speed sensor losing its signal for a moment.`);
+    return L.join('\n')+'\n\nTry next:\n- Start logging before you set off, then do 3-5 full-throttle passes on a long straight.\n- Check the speed sensor magnet and cable if the glitches keep showing up.';}
   if(o.top!=null)L.push(`${o.top>=60?'Strong run':'Good run'}: you topped out at ${r1(o.top)} mph, ${Math.round(o.top/m*100)}% of the ${r1(m)} mph estimate for ${g.pin}T/${g.sp}T on ${g.cells}S.`);else L.push('No speed column, so this is a heat and battery check only.');
   if(o.z30!=null)L.push(`- Best launch was 0–30 in ${r1(o.z30,2)} s${o.z30<2?', which is quick':''}.`);
   if(o.passes)L.push(`- ${o.passes} full-speed pass${o.passes>1?'es':''} in ${fmtT(o.dur)}.`);
