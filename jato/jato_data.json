@@ -1244,6 +1244,63 @@
    "requires": [],
    "src": "https://beta.traxxas.com/news/bl2s",
    "note": "Traxxas kits 6793/6795 are for Slash/Rustler 4X4 bodies, not Jato."
+  },
+  {
+   "key": "9098",
+   "slot": "suspension",
+   "name": "Front & rear sway bar kit (front stiff · rear medium)",
+   "brand": "Traxxas",
+   "part_number": "9098",
+   "approx_price_usd": 24.95,
+   "what_it_changes": "Adds front and rear anti-roll bars. Stiff front bar reduces body roll and steering bite (more stable, slight push); medium rear keeps rear grip and rotation balanced.",
+   "fits_stock": true,
+   "requires": [],
+   "src": "https://traxxas.com/parts-finder/jato-4x4-vxl-4s-90386-4/suspension",
+   "price_src": "Traxxas MSRP (2026-11-19)",
+   "note": "Installed Dec 1, 2026. Setup: stiff (black) front bar, medium rear. Traxxas's 9098 instructions list a stiff and a soft bar per end, so note which rear bar you used if you change it.",
+   "installed_on": "2026-12-01"
+  },
+  {
+   "key": "ALU-TOWER-F-BLK",
+   "slot": "suspension",
+   "name": "Aluminium front shock tower (black)",
+   "brand": "Aftermarket",
+   "part_number": null,
+   "approx_price_usd": null,
+   "what_it_changes": "Aluminium front tower replaces the plastic 9033. Stiffer shock mounting and much harder to snap on nose-first landings.",
+   "fits_stock": true,
+   "requires": [],
+   "src": "",
+   "note": "Installed Dec 1, 2026. Brand and part number not recorded yet. Aluminium towers pass crash loads into the bulkhead and arms, so check those after hard hits.",
+   "installed_on": "2026-12-01"
+  },
+  {
+   "key": "ALU-TOWER-R-BLK",
+   "slot": "suspension",
+   "name": "Aluminium rear shock tower (black)",
+   "brand": "Aftermarket",
+   "part_number": null,
+   "approx_price_usd": null,
+   "what_it_changes": "Aluminium rear tower replaces the plastic 9034; also carries the wing mount, so wing hits load the tower instead of snapping it.",
+   "fits_stock": true,
+   "requires": [],
+   "src": "",
+   "note": "Installed Dec 1, 2026. Brand and part number not recorded yet. Check the rear bulkhead (7429) after big landings.",
+   "installed_on": "2026-12-01"
+  },
+  {
+   "key": "SKID-FR-BLK",
+   "slot": "armor_durability",
+   "name": "Front & rear skid plates (black)",
+   "brand": "Aftermarket",
+   "part_number": null,
+   "approx_price_usd": null,
+   "what_it_changes": "Replaces the stock 9044 skid plates; protects the bulkheads and diffs on landings and curb hits.",
+   "fits_stock": true,
+   "requires": [],
+   "src": "",
+   "note": "Installed Dec 1, 2026. Brand and part number not recorded yet.",
+   "installed_on": "2026-12-01"
   }
  ],
  "common_breaks": [
