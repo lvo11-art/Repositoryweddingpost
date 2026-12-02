@@ -188,8 +188,9 @@
     <!-- RUN LAB -->
     <section class="scr runs" id="s-runs" aria-label="Run Lab" hidden>
       <div class="card pad rlhead">
-        <div class="h2row" style="margin:0"><h2>Run Lab</h2><small>upload a run, see it, tune it</small></div>
-        <label class="rdrop" id="rlDrop"><input type="file" id="rlFile" accept=".xlsx,.xls,.xlsm,.ods,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"><svg class="i"><use href="#i-up"/></svg><span><b>Upload a run sheet</b><small>Excel (.xlsx, .xls) or CSV</small></span></label>
+        <div class="h2row" style="margin:0"><h2>Run Lab</h2><small>upload runs, see them, tune it</small></div>
+        <div class="seg rview" role="group" aria-label="View"><button type="button" id="rlViewRun" aria-pressed="true">This run</button><button type="button" id="rlViewLife" aria-pressed="false">Lifetime <small></small></button></div>
+        <label class="rdrop" id="rlDrop"><input type="file" id="rlFile" multiple accept=".xlsx,.xls,.xlsm,.ods,.csv,.tsv,.txt,text/tab-separated-values,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"><svg class="i"><use href="#i-up"/></svg><span><b>Upload runs</b><small>Traxxas Link, Excel, CSV or TSV · several at once</small></span></label>
         <div class="rbtns"><button type="button" class="btn" id="rlSample">Try a sample run</button><button type="button" class="btn" id="rlTpl">Get a template</button></div>
         <div class="rsaved" id="rlSaved"></div>
       </div>
