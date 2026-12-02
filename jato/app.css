@@ -663,3 +663,4 @@ dl.kv dd{margin:0;font-family:var(--f-m);font-size:12.5px}
 }
 @media print{.tabs,.more,.top{display:none!important}}
 .rrep .rbtns .btn{white-space:nowrap}
+.rhint{font-weight:500;font-size:11.5px;color:var(--mute)}

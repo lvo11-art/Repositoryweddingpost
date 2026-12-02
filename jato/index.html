@@ -668,6 +668,7 @@ dl.kv dd{margin:0;font-family:var(--f-m);font-size:12.5px}
 }
 @media print{.tabs,.more,.top{display:none!important}}
 .rrep .rbtns .btn{white-space:nowrap}
+.rhint{font-weight:500;font-size:11.5px;color:var(--mute)}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3z"/><path d="M8 20v-6h8v6"/></symbol>
@@ -1734,6 +1735,8 @@ function guessMap(head,body){const used=new Set(),m={};
   m.spdU=/mph/i.test(hs(m.spd))?'mph':/km|kph/i.test(hs(m.spd))?'kmh':/m\/s/i.test(hs(m.spd))?'ms':'mph';
   m.tmpU=/(°|deg|\()\s*c\b|cel[sc]ius/i.test(hs(m.tmp))?'C':'F';
   m.tU=/\bms\b|millis/i.test(hs(m.t))?'ms':'s';m.hz=10;
+  /* Excel clock times are fractions of a day: every value under 1 and rows only ~1e-6 apart. Elapsed seconds (Traxxas Link 'timestamp': 0.000, 0.100…) never look like that. */
+  if(m.t>=0){const tv=body.slice(0,200).map(r=>num(r[m.t])).filter(isFinite);const st=tv.slice(1).map((x,i)=>x-tv[i]).filter(d=>d>0).sort((a,b)=>a-b);if(tv.length>=20&&tv.every(x=>x<1)&&st.length&&st[st.length>>1]<0.001)m.tU='xl';}
   m.fpCol=head.findIndex(h=>/^jato_source_id$/i.test(h));
   /* extra channels the owner can switch on: other numeric columns, minus duplicates of mapped ones (the km/h and °C twins in Traxxas exports) */
   m.extra=[];m.extraOn={};head.forEach((h,j)=>{if(used.has(j)||j===m.fpCol||!isNumCol(body,j))return;if(/km\/h|kph|cel[sc]ius|^repaired$/i.test(h))return;m.extra.push(j);});
@@ -1772,7 +1775,7 @@ function fingerprint(t,s){let h=2166136261;const mix=x=>{h^=x;h=Math.imul(h,1677
   return 'fp-'+h.toString(36);}
 function build(head,body,m,name){const col=k=>m[k]>=0?body.map(r=>num(r[m[k]])):null;
   let t=col('t');const N=body.length;
-  if(t){if(m.tU==='ms')t=t.map(x=>x/1000);if(t.every(x=>!isFinite(x)||x<1)&&t.some(x=>x>0))t=t.map(x=>x*86400);/* excel time-of-day */
+  if(t){if(m.tU==='ms')t=t.map(x=>x/1000);if(m.tU==='xl')t=t.map(x=>x*86400);/* excel time-of-day */
     if(t.some(x=>x>1e9))t=t.map(x=>x>1e12?x/1000:x);/* unix timestamps */
     const t0=t.find(isFinite);t=t.map(x=>x-t0);}
   else t=Array.from({length:N},(_,i)=>i/(m.hz||10));
@@ -2127,6 +2130,8 @@ async function ask(){if(!cur)return;const b=$('#rlFb'),btn=$('#rlAsk');const run
   run.fbSig=sig();persist();if($('#rlAsk'))$('#rlAsk').disabled=false;if(cur===run)fbShow();}
 
 /* ---------- column matching ---------- */
+function stepHint(p){const m=p.m;if(m.t<0)return 'No time column: rows are spaced by Rows per second';const tv=p.body.slice(0,200).map(r=>num(r[m.t])).filter(isFinite);const st=tv.slice(1).map((x,i)=>x-tv[i]).filter(d=>d>0).sort((a,b)=>a-b);if(!st.length)return '';
+  const s=st[st.length>>1]*(m.tU==='ms'?0.001:m.tU==='xl'?86400:1);return 'Rows are '+(s<1?s.toFixed(2)+' s':s.toFixed(1)+' s')+' apart'+(s>5?': check the units, that looks too slow for a run log':s<0.005?': check the units, that looks too fast':'');}
 function mapUI(){const {head,body,m,name}=pend;const sel=k=>`<select data-map="${k}"><option value="-1">Not in this sheet</option>${head.map((h,i)=>`<option value="${i}"${m[k]===i?' selected':''}>${esc(nice_(h))}</option>`).join('')}</select>`;
   const prev=body.slice(0,4);
   return `<div class="card pad rmap"><div class="h2row"><h2>Match your columns</h2><small>${esc(name)} · ${body.length} rows${queue.length?` · ${queue.length} more file${queue.length>1?'s':''} waiting`:''}</small></div>
@@ -2134,7 +2139,7 @@ function mapUI(){const {head,body,m,name}=pend;const sel=k=>`<select data-map="$
    <div class="rform">${FIELDS.map(([k,l])=>`<label${k==='t'||k==='spd'?' class="key"':''}>${l}${sel(k)}</label>`).join('')}
     <label>Speed units<select data-mu="spdU">${opt([['mph','mph'],['kmh','km/h'],['ms','m/s']],m.spdU)}</select></label>
     <label>Temp units<select data-mu="tmpU">${opt([['F','°F'],['C','°C']],m.tmpU)}</select></label>
-    <label>Time units<select data-mu="tU">${opt([['s','seconds or mm:ss'],['ms','milliseconds']],m.tU)}</select></label>
+    <label>Time units<select data-mu="tU">${opt([['s','Seconds (Traxxas timestamp, mm:ss)'],['ms','Milliseconds'],['xl','Excel clock (time of day)']],m.tU)}</select><small class="rhint">${stepHint(pend)}</small></label>
     ${m.t<0?`<label>Rows per second<input data-mu="hz" type="number" inputmode="decimal" value="${m.hz}"></label>`:''}</div>
    ${m.extra.length?`<fieldset class="rextra"><legend>Extra channels to chart</legend>${m.extra.map(j=>`<label><input type="checkbox" data-extra="${j}"${m.extraOn[j]?' checked':''}> ${esc(nice_(head[j]))}</label>`).join('')}</fieldset>`:''}
    <div class="tqiwrap"><table class="tqit"><thead><tr>${head.map(h=>'<th>'+esc(nice_(h))+'</th>').join('')}</tr></thead><tbody>${prev.map(r=>'<tr>'+head.map((_,i)=>'<td>'+esc(String(r[i]??''))+'</td>').join('')+'</tr>').join('')}</tbody></table></div>
@@ -2157,7 +2162,7 @@ async function importFiles(files){files=[...files];if(!files.length)return;let a
 document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='rlFile'&&t.files.length){const fs=[...t.files];t.value='';importFiles(fs);return;}
   if(t.dataset.map&&pend){pend.m[t.dataset.map]=+t.value;render();return;}
-  if(t.dataset.mu&&pend){pend.m[t.dataset.mu]=t.dataset.mu==='hz'?(+t.value||10):t.value;return;}
+  if(t.dataset.mu&&pend){pend.m[t.dataset.mu]=t.dataset.mu==='hz'?(+t.value||10):t.value;if(t.dataset.mu==='tU')render();return;}
   if(t.dataset.extra&&pend){pend.m.extraOn[t.dataset.extra]=t.checked;return;}
   if(t.id==='rlCmp'){cmp=runs.find(r=>r.id===t.value)||null;render();return;}
   if(t.id==='rlRpMode'){setMode(t.value==='full'?'full':+t.value);return;}
